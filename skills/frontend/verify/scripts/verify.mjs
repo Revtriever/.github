@@ -136,7 +136,7 @@ function evaluate(base, names, added) {
   if (names.some((f) => (/admin/.test(f) && f.startsWith('src/')) || f === ROUTE_TREE || f === 'vite.config.ts')) {
     notChecked.push('npm run build with VITE_APP_TARGET=tenant and with VITE_APP_TARGET=admin, without committing the route tree those builds rewrite');
   }
-  notChecked.push('eslint, prettier --check and affected vitest specs on the touched files, npm run typecheck, and npm run ci:local before the PR');
+  notChecked.push('eslint, prettier --check and affected vitest specs on the touched files, and npm run typecheck before the PR');
 
   return { repo: REPO, base: base.slice(0, 9), changedFiles: names.length, failures, notChecked };
 }

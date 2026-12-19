@@ -72,7 +72,7 @@ describe('frontend verify.mjs', () => {
       assert.equal(status, 0);
       assert.equal(report.failures.length, 0);
       assert.ok(report.notChecked.some((n) => n.includes('real browser check')));
-      assert.ok(report.notChecked.some((n) => n.includes('ci:local')));
+      assert.ok(report.notChecked.some((n) => n.includes('npm run typecheck')));
     });
   });
 
