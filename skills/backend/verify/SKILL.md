@@ -5,7 +5,7 @@ description: Prove a revtriever-api change before opening or updating a PR — m
 
 # Verify — revtriever-api
 
-Run this once the implementation settles. CI (`ci.yml`) runs only on push to `main`, so what you do not run here nobody runs before the merge; say in the PR what ran and what did not. `conventions` says when a PR needs the full `npm run ci:local` (the `ci.yml` steps on the committed revision).
+Run this once the implementation settles. CI (`ci.yml`) runs only on push to `main`, so what you do not run here nobody runs before the merge; say in the PR what ran and what did not. Do not run `npm run ci:local` or a whole suite before a PR: several branches validating at once saturate the machine, and the CI on `main` is the full verification.
 
 1. **Mechanical checks:** `node .claude/skills/verify/scripts/verify.mjs`. It fails on an edited applied migration, a hand edit under `.claude/skills/`, and a new migration that changes a table, column or enum type without regenerated `src/core/database/generated/database.types.ts`, then prints `not checked here:` for what it leaves to you. `--base <commit>` compares against something other than `origin/main`.
 2. **Static checks on what you touched:** `npx eslint <files>`, `npx prettier --check <files>`, `npm run typecheck` (it builds `packages/*` first).
