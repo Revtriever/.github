@@ -37,14 +37,14 @@ skills/
 │   └── pr-review/SKILL.md           # como revisar um PR
 └── backend/                         # repos NestJS
     ├── api-conventions/SKILL.md     # DTO/zod, OpenAPI, controller, contrato de erro
-    ├── architecture/SKILL.md        # camadas, ports, injeção
-    ├── caching/SKILL.md
+    ├── architecture/SKILL.md        # camadas, ports, injeção, cache
     ├── data-access/SKILL.md         # Kysely, tenant, migrations
     ├── infrastructure/SKILL.md
     ├── local-dev/SKILL.md
     ├── observability/SKILL.md       # pino, OTel, requestId
     ├── queues-and-scheduling/SKILL.md
-    └── testing/SKILL.md
+    ├── testing/SKILL.md
+    └── verify/                      # prova antes do PR + scripts/verify.mjs
 ```
 
 ### Mapeamento por grupo
