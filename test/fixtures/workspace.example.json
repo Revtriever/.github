@@ -1,0 +1,30 @@
+{
+  "org": "acme",
+  "product": "Acme",
+  "repos": ["acme-api", "acme-fe", "acme-mobile", "acme-docs", "acme-site", "acme-cli", "acme-agent", "acme-observability"],
+  "repoAliases": { "org-github": ".github" },
+  "codeChecks": {
+    "acme-api": { "workflow": "PR check", "job": "PR check" },
+    "acme-fe": { "workflow": "PR check", "job": "PR check" },
+    "acme-mobile": { "workflow": "CI", "job": "verify" }
+  },
+  "prodWorkflows": {
+    "acme-api": ["deploy prod"],
+    "acme-fe": ["deploy prod", "deploy admin prod"]
+  },
+  "applyWorkflows": {
+    "acme-observability": { "workflow": "apply", "job": "prod", "steps": ["apply em prod", "drift em prod"] }
+  },
+  "metricsWaitRepos": ["acme-api"],
+  "productionWorkflows": ["seed-platform-admin.yml"],
+  "grafanaEnvFile": "~/.secrets/acme-grafana.env",
+  "review": {
+    "maxReads": 6,
+    "automatedRepos": ["acme-api", "acme-fe"],
+    "tierTag": "Faixa 3",
+    "approver": "mantenedor",
+    "alternateReviewer": "workspace/TOOLING.md (revisor alternativo)",
+    "independentMarker": "<!-- acme-independent-review:v1 -->"
+  },
+  "hookKey": "acme-guard"
+}
