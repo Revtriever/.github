@@ -1,95 +1,32 @@
 ---
 name: infrastructure
-description: >
-  AWS infrastructure (CDK) and CI/CD (GitHub Actions) rules for revtriever-api: accounts,
-  environments, pipelines, secrets, cost guardrails. Use this skill whenever touching infra/,
-  workflows, deploys, environment config, SSM parameters, or AWS resources. Triggers on: "CDK",
-  "deploy", "pipeline", "CI", "GitHub Actions", "infra", "SSM", "secrets", "environment", "OIDC",
-  "Fargate", "RDS", "VPC", "custo", "cost".
+description: revtriever-api AWS CDK stacks, deploy workflows, secrets, health endpoints and cost limits. Use when touching infra/, .github/workflows/, environment config, SSM parameters or an AWS resource.
 ---
 
-# Infrastructure & CI/CD — revtriever-api
+# Infrastructure — revtriever-api
 
-## Accounts & environments
+Read `infra/config/{dev,prod}.ts`, `infra/bin/revtriever.ts` and `infra/lib/` before proposing a change; `README.md` says how the dev environment is switched on.
 
-Two workload accounts, one environment each: **dev** and **prod**. Their IDs live in the GitHub
-repository variables `AWS_ACCOUNT_ID_DEV` / `AWS_ACCOUNT_ID_PROD`, never in the code. The management
-account holds org/billing/SSO only — **nothing deploys there, ever**. Region: **us-east-1**. Local AWS
-access: SSO profiles `revtriever-dev` / `revtriever-prod` (`aws sso login --sso-session revtriever`).
+## Ownership and config
 
-The CDK config reads account IDs and personal data from the environment (`fromEnvironment` in
-`infra/config/environment.ts`): `AWS_ACCOUNT_ID_DEV`, `AWS_ACCOUNT_ID_PROD`, `DEV_EXTRA_MAIL_RECIPIENTS`,
-`ONBOARDING_SKIP_PHONES`. The account IDs are required (the synth fails naming the missing one); the two
-lists are optional and empty means "none". The deploy workflows pass the repository variables; to run
-`cdk synth`/`diff` locally, export the same variables first (`gh variable list -R Revtriever/revtriever-api`).
-Under the test runners a placeholder account is used instead. Availability zones are seeded in `infra/bin/revtriever.ts`, so
-there is no committed `cdk.context.json`.
+- The VPC, the RDS instance and the Valkey cluster in these stacks are shared: other products deploy into the same accounts and import them by id, and the dev database stays up on its own schedule because they use it. Replacing or reshaping one of them is a change for every product; confirm who imports it first.
+- Infra changes go through CDK and a PR, never the console. Environment differences are data in `infra/config/`, not duplicated stacks.
+- Account ids and personal data come from the environment (`fromEnvironment` in `infra/config/environment.ts`): `AWS_ACCOUNT_ID_DEV`/`AWS_ACCOUNT_ID_PROD` are required and the synth fails naming the missing one. To run `cdk synth`/`diff` locally, export the same repository variables first (`gh variable list -R Revtriever/revtriever-api`); under the test runners a placeholder is used. Never write an id into the code.
 
-## CDK (TypeScript, `infra/` in this repo)
+## Secrets
 
-- Same repo as the app, same language. Environment differences are data
-  (`infra/config/dev.ts` / `prod.ts`), not duplicated stacks.
-- **Shared constants** (`shared/*.constants.ts`) are imported by BOTH app and CDK: queue names,
-  schedule expressions, message types, SSM parameter names. Drift between infra and consumers must
-  be a compile error.
-- CDK owns long-lived infra: VPC, cluster, RDS, queues, schedules, roles, alarms. It does NOT own:
-  DB schema (kysely-ctl in the pipeline), runtime data, feature config.
-- Console changes to CDK-managed resources are forbidden — if it's worth changing, it's worth a PR
-  (`cdk diff` makes the review concrete).
+- Real secrets: SSM SecureString under `/revtriever/<name>`, injected by ECS at task start; a missing parameter fails the task start. Rotation = update the parameter + force a new deployment.
+- Customer gateway credentials are data: encrypted in Postgres through `CryptoPort`, never in SSM, env or logs.
+- AWS auth from GitHub is OIDC only, one deploy role per account; prod's role only trusts the `production` environment. A workflow asking for `AWS_ACCESS_KEY_ID` is wrong.
 
-## Environment config & secrets
+## Deploy and rollback
 
-Three boxes (see also local-dev skill):
+- `ci.yml` runs on push to `main`; `deploy-prod.yml` runs on the green `CI` (`workflow_run`), never on a push or tag, so prod cannot race a still-running CI. Dev deploys only by hand (`deploy-dev.yml`, `workflow_dispatch`).
+- The deploy migrates before the new task takes traffic, so migrations are expand → deploy → contract (data-access). Rolling back redeploys an older commit's code; the schema only rolls forward.
+- The task runs two containers from the same image, the API (`main.ts`) and the engine (`main-engine.ts`); a change to bootstrap, health or shutdown applies to both.
+- `GET /health` is liveness and touches no dependency (a slow database must not get the task killed); `GET /health/ready` checks the database and answers 503 when degraded. `enableShutdownHooks()` drains requests and consumers on SIGTERM.
 
-1. **Non-secret config → code**: typed per-env objects in `infra/config/`, injected as plain env
-   vars into the task definition. Changing config = a reviewable PR diff.
-2. **Real secrets → SSM Parameter Store** (SecureString, path `/revtriever/<name>`), referenced by
-   CDK and injected by ECS at task start. Few by design: DATABASE_URL, OTLP token, mail/WhatsApp
-   credentials. Rotation = update parameter + force new deployment.
-3. **Customer gateway credentials are DATA, not config**: Postgres + KMS envelope encryption.
-   Never in SSM, never in env, never in logs.
+## Cost
 
-Secrets Manager is not used (SSM SecureString covers us; revisit only if we need automatic
-rotation lambdas).
-
-## Health and lifecycle
-
-- `GET /health` is liveness: static, never touches dependencies — a slow database must not make ECS
-  kill the task.
-- `GET /health/ready` is readiness: checks the database and returns `degraded` on failure — the
-  instance leaves the load balancer without being killed.
-- `app.enableShutdownHooks()` is on: SIGTERM drains in-flight requests and stops queue consumers
-  before exit, so a deploy never cuts a request mid-flight.
-
-## CI/CD (GitHub Actions)
-
-- **PR**: build packages → lint → typecheck → unit → integration (Testcontainers works on GH
-  runners) → **migration drift guard** (runs migrate + codegen and fails if the committed generated
-  types differ) → `cdk diff` posted as PR comment. Merge blocked on red.
-- **main**: build image → push ECR → migrate (kysely-ctl, from the pipeline, before traffic) →
-  `cdk deploy` → **dev auto-deploys**.
-- **prod**: triggered by release tag, gated by GitHub **Environment `production` required
-  approval**. Same artifact promoted — never rebuilt.
-- **Auth = OIDC only**: each workflow assumes a deploy role in the matching account (dev workflow
-  physically cannot touch prod). Zero long-lived AWS keys in GitHub — if a workflow asks for
-  `AWS_ACCESS_KEY_ID`, the workflow is wrong.
-- Hooks are local convenience. The PR is checked by `npm run ci:local`; the `main` CI is the full verify (conventions skill).
-
-## Cost guardrails (side-project reality)
-
-- Budget alarm exists (US$ 40/mo, management account). Treat approaching it as a design smell.
-- **No NAT Gateway** (~US$ 32/mo idle): dev tasks in public subnets with tight security groups;
-  VPC endpoints (SQS, ECR, SSM, KMS, CloudWatch) when private subnets become necessary.
-- RDS: `t4g.micro` single-AZ in dev; prod starts single-AZ too (side project — restore-from-backup
-  is the DR plan; document RTO honestly instead of paying for Multi-AZ theater).
-- Fargate: 1 task dev / start with 1 in prod; SQS-depth-based scaling comes later.
-- Anything always-on added to the stack needs a line in the PR description stating its monthly
-  cost.
-
-## Deploy safety
-
-- Migrations are **expand → deploy → contract** (data-access skill) — the running old version must
-  tolerate the new schema.
-- Rollback = redeploy previous image tag (migrations don't roll back; they roll forward).
-- A failed prod deploy leaves the previous task set serving — ECS circuit breaker on, rollback
-  automatic.
+- No NAT Gateway (`natGateways: 0`) and no ALB: ingress is the `cloudflared` sidecar tunnel. Both environments run on Fargate Spot; dev shuts down off-hours.
+- Anything always-on that a PR adds states its monthly cost in the PR description.
