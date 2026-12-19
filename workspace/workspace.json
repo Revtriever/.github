@@ -1,0 +1,40 @@
+{
+  "org": "Revtriever",
+  "product": "Revtriever",
+  "repos": [
+    "revtriever-api",
+    "revtriever-fe",
+    "revtriever-site",
+    "revtriever-docs",
+    "revtriever-observability",
+    "revtriever-observability-infra",
+    "revtriever-ci-infra",
+    "org-github"
+  ],
+  "repoAliases": { "org-github": ".github" },
+  "codeChecks": {
+    "revtriever-site": { "workflow": "deploy", "job": "build-and-deploy" },
+    "revtriever-docs": { "workflow": "verify", "job": "verify" }
+  },
+  "prodWorkflows": {
+    "revtriever-api": ["deploy prod"],
+    "revtriever-fe": ["deploy prod", "deploy admin prod"]
+  },
+  "applyWorkflows": {
+    "revtriever-observability": { "workflow": "apply", "job": "apply", "steps": ["apply", "drift"] }
+  },
+  "metricsWaitRepos": ["revtriever-api"],
+  "productionWorkflows": [
+    "fire-card-rescue-prod.yml",
+    "grant-grafana-readonly-prod.yml",
+    "reset-totp-prod.yml",
+    "seed-platform-prod.yml"
+  ],
+  "grafanaEnvFile": "~/.secrets/revtriever-grafana.env",
+  "review": {
+    "maxReads": 2,
+    "automatedRepos": ["revtriever-api", "revtriever-fe"],
+    "approver": "mantenedor"
+  },
+  "hookKey": "revtriever-guard"
+}
