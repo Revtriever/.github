@@ -93,11 +93,28 @@ disso.
 Os repos destino também precisam aceitar push direto na `main` pelo bot — se houver ruleset
 bloqueando, a sync falha com `push bloqueado` no log.
 
+O push da sync na `main` de cada repo de código roda o CI dele e, depois, o `deploy prod`, com o
+mesmo código: é esperado.
+
+## Contrato de trabalho
+
+`contract/CONTRACT.md` é o contrato de trabalho dos agentes: quem decide o quê, a cadeia
+(pergunta, hotfix, melhoria pequena, épico), o que conta como pronto, as paradas e o relatório. A
+sync o escreve no `AGENTS.md` de cada repo de código com `contract/inject.sh`, entre os marcadores
+`<!-- contract:start` e `<!-- contract:end -->`, logo depois do primeiro título. Só onde o
+`AGENTS.md` já existe e não é link: a sync não cria o arquivo. Para mudar o contrato, PR aqui.
+
+As skills que o contrato nomeia ficam em `skills/shared/` e vão para todos os repos: `planning`,
+`grilling`, `diagnosing-bugs`, `prod-check`, `retro`, `product-ux-framing`, `interaction-design`,
+`prototype`, `to-questionnaire`, `wait-what`, `writing-for-agents`, além de `conventions`,
+`pr-review` e `qa-run`. As que vieram de terceiros dizem a origem no início do texto; as licenças
+estão em `skills/LICENSE-*`.
+
 ## Workflows
 
-| Workflow        | Trigger                                          | O que faz                                        |
-| --------------- | ------------------------------------------------ | ------------------------------------------------ |
-| **Sync Skills** | Push em `main` alterando `skills/`, ou manual    | Sincroniza `.claude/skills/` nos repos do config  |
+| Workflow        | Trigger                                                   | O que faz                                                             |
+| --------------- | --------------------------------------------------------- | --------------------------------------------------------------------- |
+| **Sync Skills** | Push em `main` alterando `skills/` ou `contract/`, ou manual | Sincroniza `.claude/skills/` e o contrato no `AGENTS.md` dos repos do config |
 
 ## Issue templates
 

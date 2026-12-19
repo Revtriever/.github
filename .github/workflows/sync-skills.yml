@@ -5,6 +5,7 @@ on:
         branches: [main]
         paths:
             - 'skills/**'
+            - 'contract/**'
 
     workflow_dispatch:
         inputs:
@@ -154,13 +155,23 @@ jobs:
 
                     git add -fA .claude/skills
 
+                    # contrato de trabalho: o mesmo bloco no AGENTS.md que o repo já tem; a sync não cria o arquivo
+                    if [ -f AGENTS.md ] && [ ! -L AGENTS.md ]; then
+                      if bash "$GITHUB_WORKSPACE/contract/inject.sh" AGENTS.md "$GITHUB_WORKSPACE/contract/CONTRACT.md"; then
+                        git add -fA AGENTS.md
+                      else
+                        echo "  ❌ contrato não aplicado"
+                        FAILED=$((FAILED + 1)); cd "$GITHUB_WORKSPACE"; rm -rf "$TMPDIR"; continue
+                      fi
+                    fi
+
                     if git diff --cached --quiet; then
                       echo "  ✅ já está atualizado"
                       UNCHANGED=$((UNCHANGED + 1))
                       cd "$GITHUB_WORKSPACE"; rm -rf "$TMPDIR"; continue
                     fi
 
-                    git commit -q -m "chore: sync skills from .github [${FOLDERS[*]}]"
+                    git commit -q -m "chore: sync skills and contract from .github [${FOLDERS[*]}]"
 
                     if git push origin "$BRANCH" 2>&1; then
                       echo "  🚀 synced"
